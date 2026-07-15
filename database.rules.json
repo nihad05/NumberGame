@@ -1,0 +1,51 @@
+{
+  "rules": {
+    "games": {
+      "$gameId": {
+        ".read": "auth != null",
+
+        "status":         { ".write": "auth != null" },
+        "hostId":         { ".write": "auth != null && (!data.exists() || data.val() === auth.uid)" },
+        "correctAnswer":  { ".write": "auth != null" },
+        "round":          { ".write": "auth != null" },
+        "roundStartedAt": { ".write": "auth != null" },
+        "revealStartedAt":{ ".write": "auth != null" },
+        "roundWinner":    { ".write": "auth != null" },
+        "matchWinner":    { ".write": "auth != null" },
+
+        "players": {
+          ".write": "auth != null",
+          "$uid": {
+            ".validate": "newData.hasChildren(['name', 'slot'])"
+          }
+        },
+
+        "scores": {
+          ".write": "auth != null",
+          "$uid": {
+            ".validate": "newData.isNumber()"
+          }
+        },
+
+        "currentRound": {
+          "guesses": {
+            "$uid": {
+              ".write": "auth != null && $uid === auth.uid",
+              ".validate": "newData.hasChildren(['guess', 'submittedAt', 'round'])",
+              "guess": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+              },
+              "submittedAt": {
+                ".validate": "newData.val() === now || newData.isNumber()"
+              },
+              "round": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": { ".validate": false }
+            }
+          }
+        }
+      }
+    }
+  }
+}

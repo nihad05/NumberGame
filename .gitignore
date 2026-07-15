@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+.idea
+
+# Keep real Firebase keys out of git — copy .env.example to .env.local
+.env
+.env.local
