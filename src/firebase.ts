@@ -2,31 +2,19 @@ import { initializeApp } from "firebase/app";
 import { getDatabase } from "firebase/database";
 import { getAuth } from "firebase/auth";
 
-// ---------------------------------------------------------------------------
-// 1. Go to https://console.firebase.google.com  ->  create a project (free).
-// 2. Add a Web app (</> icon) and copy its config values below.
-// 3. In the console: Build -> Realtime Database -> Create database (start in
-//    locked mode, then paste database.rules.json into the Rules tab).
-// 4. Build -> Authentication -> Sign-in method -> enable "Anonymous".
-//
-// databaseURL is REQUIRED for the Realtime Database (it is not in the default
-// snippet if you created the app before the database). It looks like:
-//   https://<project-id>-default-rtdb.firebaseio.com
-// or for EU region:
-//   https://<project-id>-default-rtdb.europe-west1.firebasedatabase.app
-// ---------------------------------------------------------------------------
+// Config comes from VITE_* env vars (see .env.example). Copy .env.example to
+// .env.local for local dev; in CI the values are injected as GitHub secrets.
+// These Firebase web values are not secret — they ship in the client bundle.
+// Real access control lives in database.rules.json.
 const firebaseConfig = {
-  apiKey: "AIzaSyANaYFnElerK_gFH9dIN62tQLQ6RnScgx4",
-  authDomain: "number-game-90f63.firebaseapp.com",
-  projectId: "number-game-90f63",
-  // Required for Realtime Database. This is the US default; if the console
-  // shows a different URL when you create the DB (e.g. ...europe-west1
-  // .firebasedatabase.app), paste that exact value here instead.
-  databaseURL: "https://number-game-90f63-default-rtdb.firebaseio.com",
-  storageBucket: "number-game-90f63.firebasestorage.app",
-  messagingSenderId: "107806140413",
-  appId: "1:107806140413:web:ecbf69f192a2b0ab4e9b94",
-  measurementId: "G-PXNJNK5CF1"
+  apiKey: import.meta.env.VITE_FB_API_KEY,
+  authDomain: import.meta.env.VITE_FB_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FB_PROJECT_ID,
+  databaseURL: import.meta.env.VITE_FB_DATABASE_URL,
+  storageBucket: import.meta.env.VITE_FB_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FB_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FB_APP_ID,
+  measurementId: import.meta.env.VITE_FB_MEASUREMENT_ID,
 };
 
 const app = initializeApp(firebaseConfig);
