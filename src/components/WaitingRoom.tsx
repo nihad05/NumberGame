@@ -5,7 +5,7 @@ interface Props {
 
 export function WaitingRoom({ code, onLeave }: Props) {
   const share = async () => {
-    const text = `Join my Number Duel! Room code: ${code}`;
+    const text = `Join my Sum Duel! Room code: ${code}`;
     try {
       if (navigator.share) {
         await navigator.share({ text });

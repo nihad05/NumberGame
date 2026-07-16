@@ -2,17 +2,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { get, onValue, ref, serverTimestamp, set, update } from "firebase/database";
 import { db } from "../firebase";
 import {
+  Entry,
+  ENTRY_SECONDS,
   GameState,
-  Guess,
-  MAX_NUMBER,
   REVEAL_MS,
-  ROUND_SECONDS,
+  SumSubmission,
+  SUM_SECONDS,
   WIN_TARGET,
 } from "../types/game";
 import { useServerTime } from "./useServerTime";
 
-const ROOM_CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no ambiguous 0/O/1/I/L
-const ROUND_MS = ROUND_SECONDS * 1000;
+const ROOM_CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const ENTRY_MS = ENTRY_SECONDS * 1000;
+const SUM_MS = SUM_SECONDS * 1000;
 
 function randomRoomCode(len = 4): string {
   let code = "";
@@ -22,22 +24,14 @@ function randomRoomCode(len = 4): string {
   return code;
 }
 
-function randomAnswer(): number {
-  return Math.floor(Math.random() * MAX_NUMBER) + 1;
-}
-
-// Built as a flat set of top-level fields so it can be written with update():
-// each field path is authorised individually by the security rules (a single
-// set() on the whole game node would need a cascading write we deliberately
-// don't grant). currentRound is intentionally omitted — it is created lazily
-// when the first guess is written.
 function newGameFields(hostId: string, hostName: string): Record<string, unknown> {
   return {
     status: "waiting",
     hostId,
-    correctAnswer: 0,
     round: 0,
-    roundStartedAt: null,
+    correctAnswer: 0,
+    entryStartedAt: null,
+    sumStartedAt: null,
     revealStartedAt: null,
     players: { [hostId]: { name: hostName, slot: "player1" } },
     scores: { [hostId]: 0 },
@@ -46,29 +40,41 @@ function newGameFields(hostId: string, hostName: string): Record<string, unknown
   };
 }
 
-/** Whoever guessed the answer with the earliest server timestamp wins. */
+function currentEntries(game: GameState): Record<string, number> {
+  const entries = game.currentRound?.entries ?? {};
+  const out: Record<string, number> = {};
+  for (const [uid, e] of Object.entries(entries)) {
+    if (e.round === game.round) out[uid] = e.value;
+  }
+  return out;
+}
+
 function computeRoundWinner(game: GameState): string | null {
-  const guesses = game.currentRound?.guesses ?? {};
+  const sums = game.currentRound?.sums ?? {};
   let winner: string | null = null;
   let best = Infinity;
-  for (const [uid, g] of Object.entries(guesses)) {
+  for (const [uid, s] of Object.entries(sums)) {
     if (
-      g.round === game.round &&
-      g.guess === game.correctAnswer &&
-      typeof g.submittedAt === "number" &&
-      g.submittedAt < best
+      s.round === game.round &&
+      s.value === game.correctAnswer &&
+      typeof s.submittedAt === "number" &&
+      s.submittedAt < best
     ) {
-      best = g.submittedAt;
+      best = s.submittedAt;
       winner = uid;
     }
   }
   return winner;
 }
 
-/** Count guesses that belong to the current round (ignoring stale leftovers). */
-function currentRoundGuessCount(game: GameState): number {
-  const guesses = game.currentRound?.guesses ?? {};
-  return Object.values(guesses).filter((g) => g.round === game.round).length;
+function hasCorrectSum(game: GameState): boolean {
+  const sums = game.currentRound?.sums ?? {};
+  return Object.values(sums).some(
+    (s) =>
+      s.round === game.round &&
+      s.value === game.correctAnswer &&
+      typeof s.submittedAt === "number",
+  );
 }
 
 function ms(value: number | object | null | undefined): number | null {
@@ -81,7 +87,6 @@ export function useGame(uid: string | null) {
   const [error, setError] = useState<string | null>(null);
   const { serverNow } = useServerTime();
 
-  // Latest values kept in refs so the host driver reads fresh state.
   const gameRef = useRef<GameState | null>(null);
   const uidRef = useRef<string | null>(uid);
   const serverNowRef = useRef(serverNow);
@@ -97,7 +102,6 @@ export function useGame(uid: string | null) {
     serverNowRef.current = serverNow;
   }, [serverNow]);
 
-  // Subscribe to the current game.
   useEffect(() => {
     if (!gameId) {
       setGame(null);
@@ -161,18 +165,30 @@ export function useGame(uid: string | null) {
     [uid],
   );
 
-  const submitGuess = useCallback(
-    async (guess: number) => {
+  const submitEntry = useCallback(
+    async (value: number) => {
       const id = gameId;
       const u = uid;
       const g = gameRef.current;
-      if (!id || !u || !g || g.status !== "playing") return;
-      const payload: Guess = {
-        guess,
+      if (!id || !u || !g || g.status !== "entry") return;
+      const payload: Entry = { value, round: g.round };
+      await set(ref(db, `games/${id}/currentRound/entries/${u}`), payload);
+    },
+    [gameId, uid],
+  );
+
+  const submitSum = useCallback(
+    async (value: number) => {
+      const id = gameId;
+      const u = uid;
+      const g = gameRef.current;
+      if (!id || !u || !g || g.status !== "sumrace") return;
+      const payload: SumSubmission = {
+        value,
         submittedAt: serverTimestamp(),
         round: g.round,
       };
-      await set(ref(db, `games/${id}/currentRound/guesses/${u}`), payload);
+      await set(ref(db, `games/${id}/currentRound/sums/${u}`), payload);
     },
     [gameId, uid],
   );
@@ -184,16 +200,34 @@ export function useGame(uid: string | null) {
     handled.current.clear();
   }, []);
 
-  // ---- Host driver: only the host mutates shared round state. ----
   const startRound = useCallback((g: GameState, id: string) => {
     update(ref(db, `games/${id}`), {
-      status: "playing",
-      correctAnswer: randomAnswer(),
+      status: "entry",
       round: (g.round ?? 0) + 1,
-      roundStartedAt: serverTimestamp(),
+      correctAnswer: 0,
+      roundNumbers: null,
+      entryStartedAt: serverTimestamp(),
+      sumStartedAt: null,
       revealStartedAt: null,
       roundWinner: null,
       matchWinner: null,
+    });
+  }, []);
+
+  const startSumRace = useCallback((g: GameState, id: string) => {
+    const entries = currentEntries(g);
+    const numbers: Record<string, number> = {};
+    let target = 0;
+    for (const pid of Object.keys(g.players ?? {})) {
+      const value = entries[pid] ?? 0;
+      numbers[pid] = value;
+      target += value;
+    }
+    update(ref(db, `games/${id}`), {
+      status: "sumrace",
+      roundNumbers: numbers,
+      correctAnswer: target,
+      sumStartedAt: serverTimestamp(),
     });
   }, []);
 
@@ -216,6 +250,13 @@ export function useGame(uid: string | null) {
   }, []);
 
   useEffect(() => {
+    const once = (key: string, fn: () => void) => {
+      if (!handled.current.has(key)) {
+        handled.current.add(key);
+        fn();
+      }
+    };
+
     const tick = () => {
       const g = gameRef.current;
       const id = gameId;
@@ -224,51 +265,47 @@ export function useGame(uid: string | null) {
 
       const now = serverNowRef.current();
       const players = g.players ?? {};
-      const bothHere = Object.keys(players).length >= 2;
+      const playerCount = Object.keys(players).length;
+      const bothHere = playerCount >= 2;
 
-      // Start the first round once both players are present.
       if (g.status === "waiting" && bothHere) {
-        const key = `start-${g.round}`;
-        if (!handled.current.has(key)) {
-          handled.current.add(key);
-          startRound(g, id);
-        }
+        once(`start-${g.round}`, () => startRound(g, id));
         return;
       }
 
-      // Reveal at the 5s mark, or early once both players have locked in.
-      if (g.status === "playing") {
-        const startedAt = ms(g.roundStartedAt);
+      if (g.status === "entry") {
+        const startedAt = ms(g.entryStartedAt);
         if (startedAt == null) return;
-        const guessCount = currentRoundGuessCount(g);
-        const timeUp = now - startedAt >= ROUND_MS;
-        if (timeUp || guessCount >= 2) {
-          const key = `reveal-${g.round}`;
-          if (!handled.current.has(key)) {
-            handled.current.add(key);
-            revealRound(g, id);
-          }
+        const entered = Object.keys(currentEntries(g)).length;
+        const timeUp = now - startedAt >= ENTRY_MS;
+        if (entered >= playerCount || timeUp) {
+          once(`sum-${g.round}`, () => startSumRace(g, id));
         }
         return;
       }
 
-      // After the reveal window, roll into the next round.
+      if (g.status === "sumrace") {
+        const startedAt = ms(g.sumStartedAt);
+        if (startedAt == null) return;
+        const timeUp = now - startedAt >= SUM_MS;
+        if (timeUp || hasCorrectSum(g)) {
+          once(`reveal-${g.round}`, () => revealRound(g, id));
+        }
+        return;
+      }
+
       if (g.status === "reveal") {
         const revealAt = ms(g.revealStartedAt);
         if (revealAt == null) return;
         if (now - revealAt >= REVEAL_MS) {
-          const key = `next-${g.round}`;
-          if (!handled.current.has(key)) {
-            handled.current.add(key);
-            startRound(g, id);
-          }
+          once(`next-${g.round}`, () => startRound(g, id));
         }
       }
     };
 
     const interval = setInterval(tick, 250);
     return () => clearInterval(interval);
-  }, [gameId, startRound, revealRound]);
+  }, [gameId, startRound, startSumRace, revealRound]);
 
   const playAgain = useCallback(async () => {
     const g = gameRef.current;
@@ -281,9 +318,12 @@ export function useGame(uid: string | null) {
     await update(ref(db, `games/${id}`), {
       status: "waiting",
       scores: scoreReset,
+      correctAnswer: 0,
+      roundNumbers: null,
       matchWinner: null,
       roundWinner: null,
-      roundStartedAt: null,
+      entryStartedAt: null,
+      sumStartedAt: null,
       revealStartedAt: null,
     });
   }, [gameId, uid]);
@@ -294,7 +334,8 @@ export function useGame(uid: string | null) {
     error,
     createGame,
     joinGame,
-    submitGuess,
+    submitEntry,
+    submitSum,
     playAgain,
     leaveGame,
     serverNow,

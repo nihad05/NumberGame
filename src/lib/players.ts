@@ -6,7 +6,6 @@ export interface PlayerView {
   score: number;
 }
 
-/** Split the game's players into "me" and "opponent" (either may be absent). */
 export function getPlayerViews(game: GameState, myUid: string | null) {
   const entries = Object.entries(game.players ?? {});
   let me: PlayerView | null = null;
@@ -20,8 +19,19 @@ export function getPlayerViews(game: GameState, myUid: string | null) {
   return { me, opponent };
 }
 
-export function guessOf(game: GameState, uid: string | null): number | null {
+export function entryOf(game: GameState, uid: string | null): number | null {
   if (!uid) return null;
-  const g = game.currentRound?.guesses?.[uid];
-  return g && g.round === game.round ? g.guess : null;
+  const e = game.currentRound?.entries?.[uid];
+  return e && e.round === game.round ? e.value : null;
+}
+
+export function sumOf(game: GameState, uid: string | null): number | null {
+  if (!uid) return null;
+  const s = game.currentRound?.sums?.[uid];
+  return s && s.round === game.round ? s.value : null;
+}
+
+export function numberFor(game: GameState, uid: string | null): number {
+  if (!uid) return 0;
+  return game.roundNumbers?.[uid] ?? 0;
 }
