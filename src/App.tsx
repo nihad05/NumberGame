@@ -3,7 +3,8 @@ import { useGame } from "./hooks/useGame";
 import { Lobby } from "./components/Lobby";
 import { WaitingRoom } from "./components/WaitingRoom";
 import { Scoreboard } from "./components/Scoreboard";
-import { GuessScreen } from "./components/GuessScreen";
+import { EntryScreen } from "./components/EntryScreen";
+import { SumRaceScreen } from "./components/SumRaceScreen";
 import { RevealScreen } from "./components/RevealScreen";
 import { GameOver } from "./components/GameOver";
 import "./App.css";
@@ -16,7 +17,8 @@ export default function App() {
     error,
     createGame,
     joinGame,
-    submitGuess,
+    submitEntry,
+    submitSum,
     playAgain,
     leaveGame,
     serverNow,
@@ -44,12 +46,21 @@ export default function App() {
         <div className="game-view">
           <Scoreboard game={game} uid={uid} />
 
-          {game.status === "playing" && (
-            <GuessScreen
+          {game.status === "entry" && (
+            <EntryScreen
               game={game}
               uid={uid}
               serverNow={serverNow}
-              onGuess={submitGuess}
+              onSubmit={submitEntry}
+            />
+          )}
+
+          {game.status === "sumrace" && (
+            <SumRaceScreen
+              game={game}
+              uid={uid}
+              serverNow={serverNow}
+              onSubmit={submitSum}
             />
           )}
 

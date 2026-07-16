@@ -4,14 +4,16 @@
       "$gameId": {
         ".read": "auth != null",
 
-        "status":         { ".write": "auth != null" },
-        "hostId":         { ".write": "auth != null && (!data.exists() || data.val() === auth.uid)" },
-        "correctAnswer":  { ".write": "auth != null" },
-        "round":          { ".write": "auth != null" },
-        "roundStartedAt": { ".write": "auth != null" },
-        "revealStartedAt":{ ".write": "auth != null" },
-        "roundWinner":    { ".write": "auth != null" },
-        "matchWinner":    { ".write": "auth != null" },
+        "status":          { ".write": "auth != null" },
+        "hostId":          { ".write": "auth != null && (!data.exists() || data.val() === auth.uid)" },
+        "correctAnswer":   { ".write": "auth != null" },
+        "round":           { ".write": "auth != null" },
+        "roundNumbers":    { ".write": "auth != null" },
+        "entryStartedAt":  { ".write": "auth != null" },
+        "sumStartedAt":    { ".write": "auth != null" },
+        "revealStartedAt": { ".write": "auth != null" },
+        "roundWinner":     { ".write": "auth != null" },
+        "matchWinner":     { ".write": "auth != null" },
 
         "players": {
           ".write": "auth != null",
@@ -28,12 +30,25 @@
         },
 
         "currentRound": {
-          "guesses": {
+          "entries": {
             "$uid": {
               ".write": "auth != null && $uid === auth.uid",
-              ".validate": "newData.hasChildren(['guess', 'submittedAt', 'round'])",
-              "guess": {
-                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+              ".validate": "newData.hasChildren(['value', 'round'])",
+              "value": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99"
+              },
+              "round": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": { ".validate": false }
+            }
+          },
+          "sums": {
+            "$uid": {
+              ".write": "auth != null && $uid === auth.uid",
+              ".validate": "newData.hasChildren(['value', 'submittedAt', 'round'])",
+              "value": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
               },
               "submittedAt": {
                 ".validate": "newData.val() === now || newData.isNumber()"

@@ -22,8 +22,10 @@ export function Lobby({ ready, error, onCreate, onJoin }: Props) {
 
   return (
     <div className="card">
-      <h1 className="title">Number Duel</h1>
-      <p className="subtitle">Guess the hidden number faster than your rival.</p>
+      <h1 className="title">Sum Duel</h1>
+      <p className="subtitle">
+        Write a number, then race to add both numbers first.
+      </p>
 
       <label className="label" htmlFor="name">
         Your name

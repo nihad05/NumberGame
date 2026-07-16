@@ -1,5 +1,5 @@
 import { GameState } from "../types/game";
-import { getPlayerViews, guessOf } from "../lib/players";
+import { getPlayerViews, numberFor, sumOf } from "../lib/players";
 
 interface Props {
   game: GameState;
@@ -8,8 +8,10 @@ interface Props {
 
 export function RevealScreen({ game, uid }: Props) {
   const { me, opponent } = getPlayerViews(game, uid);
-  const myGuess = guessOf(game, me?.uid ?? null);
-  const oppGuess = guessOf(game, opponent?.uid ?? null);
+  const a = numberFor(game, me?.uid ?? null);
+  const b = numberFor(game, opponent?.uid ?? null);
+  const mySum = sumOf(game, me?.uid ?? null);
+  const oppSum = sumOf(game, opponent?.uid ?? null);
 
   const iWon = game.roundWinner && game.roundWinner === me?.uid;
   const oppWon = game.roundWinner && game.roundWinner === opponent?.uid;
@@ -17,7 +19,7 @@ export function RevealScreen({ game, uid }: Props) {
   let banner: string;
   let bannerClass: string;
   if (!game.roundWinner) {
-    banner = "No winner — nobody nailed it!";
+    banner = "No winner — nobody added it up in time!";
     bannerClass = "banner-neutral";
   } else if (iWon) {
     banner = "You won the round! 🎉";
@@ -29,21 +31,23 @@ export function RevealScreen({ game, uid }: Props) {
 
   return (
     <div className="card center">
-      <p className="subtitle">The number was</p>
-      <div className="answer-badge">{game.correctAnswer}</div>
+      <p className="subtitle">The sum was</p>
+      <div className="answer-badge">
+        {a} + {b} = {game.correctAnswer}
+      </div>
 
       <div className="reveal-row">
-        <GuessCard
+        <AnswerCard
           label={me?.name ?? "You"}
-          guess={myGuess}
-          correct={myGuess === game.correctAnswer}
+          value={mySum}
+          correct={mySum === game.correctAnswer}
           winner={Boolean(iWon)}
         />
         <span className="vs">vs</span>
-        <GuessCard
+        <AnswerCard
           label={opponent?.name ?? "Opponent"}
-          guess={oppGuess}
-          correct={oppGuess === game.correctAnswer}
+          value={oppSum}
+          correct={oppSum === game.correctAnswer}
           winner={Boolean(oppWon)}
         />
       </div>
@@ -54,14 +58,14 @@ export function RevealScreen({ game, uid }: Props) {
   );
 }
 
-function GuessCard({
+function AnswerCard({
   label,
-  guess,
+  value,
   correct,
   winner,
 }: {
   label: string;
-  guess: number | null;
+  value: number | null;
   correct: boolean;
   winner: boolean;
 }) {
@@ -69,7 +73,7 @@ function GuessCard({
     <div className={`guess-card ${winner ? "guess-winner" : ""}`}>
       <div className="guess-name">{label}</div>
       <div className={`guess-num ${correct ? "guess-correct" : "guess-wrong"}`}>
-        {guess ?? "—"}
+        {value ?? "—"}
       </div>
       {winner && <div className="guess-flag">first & correct</div>}
     </div>
