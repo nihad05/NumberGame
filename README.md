@@ -1,3 +1,6 @@
+# For Palying
+https://number-game-90f63.web.app/
+
 # Number Duel
 
 Two-player real-time number-guessing duel. React + TypeScript (Vite) + Firebase
