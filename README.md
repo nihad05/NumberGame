@@ -84,10 +84,3 @@ firebase deploy
 
 You'll get a public `https://<project>.web.app` URL you and your friend can open on
 any phone.
-
-## Notes
-
-- The "host" (game creator) client drives round timing. Keep that tab/phone open
-  during a match; if it closes mid-match the round timer pauses until it returns.
-- Playing surface is 1–10 by default. Change `MAX_NUMBER` / `WIN_TARGET` /
-  `ROUND_SECONDS` in `src/types/game.ts`.
